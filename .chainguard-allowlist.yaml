@@ -1,0 +1,15 @@
+# Exceptions to the Chainguard-only dependency policy (chainguard-policy step in
+# the devops-workflows reusable workflows). Every entry needs a reason and an
+# expiry; an expired entry fails the check, so each one gets re-reviewed.
+
+images:
+  # example/Dockerfile (also shown in the README) is what Insights partners copy to package their
+  # model outside SkyFi. They can't pull our Chainguard registry, so it stays on the public image.
+  - ref: "python:3.14-slim"
+    reason: Partner-facing example in example/Dockerfile and the README; partners can't pull chainguard-docker.
+    expires: 2027-06-30
+
+os:
+  - pattern: "pip install --no-cache-dir -v -r requirements.txt"
+    reason: Partner-facing example in example/Dockerfile; installs from public PyPI by design.
+    expires: 2027-06-30

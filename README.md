@@ -76,7 +76,7 @@ The inference decorated function should return objects that are from the ModelSh
 ## Distribution
 1. Create a `Dockerfile` for your project, e.g.:
 ```
-FROM python:3.9.5-slim-buster
+FROM python:3.14-slim
 
 WORKDIR /app
 

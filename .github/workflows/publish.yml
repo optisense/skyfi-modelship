@@ -6,19 +6,31 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Keyless read access to chainguard-python, where the build backend resolves from.
+      id-token: write
     steps:
-      - uses: actions/checkout@v3
-
-      - uses: actions/setup-python@v3
+      - uses: actions/checkout@v4
         with:
-          python-version: 3.9
+          # The version comes from the tag (uv-dynamic-versioning).
+          fetch-depth: 0
 
-      - run: |
-          pip install poetry
-          poetry self add "poetry-dynamic-versioning[plugin]"
-          poetry build
+      - name: Authenticate to Artifact Registry
+        uses: optisense/devops-workflows/.github/actions/gcp-registry-auth@main
 
-      - uses: actions/upload-artifact@v3
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Install the Artifact Registry keyring backend
+        run: uv tool install keyring --with keyrings.google-artifactregistry-auth
+
+      - name: Build the sdist and wheel
+        run: uv build
+        env:
+          UV_KEYRING_PROVIDER: subprocess
+
+      - uses: actions/upload-artifact@v4
         with:
           path: ./dist
 
@@ -32,9 +44,37 @@ jobs:
       # IMPORTANT: this permission is mandatory for trusted publishing
       id-token: write
     steps:
-      - uses: actions/download-artifact@v3
+      - uses: actions/download-artifact@v4
 
       - name: Publish package distributions to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: artifact/
+
+  # Our services install it from skyfi-python (skyfi-python first, chainguard-python default).
+  # The CI registry identity is read-only, so publishing runs on the self-hosted runner as its
+  # Workload Identity (writer on skyfi-python), as skyfi-libs does.
+  skyfi-python-publish:
+    needs: ['build']
+    name: upload release to skyfi-python
+    runs-on: self-hosted-generic-dev
+    permissions:
+      contents: read
+    steps:
+      # For the skyfi-python index (publish-url) in pyproject.toml.
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Install the Artifact Registry keyring backend
+        run: uv tool install keyring --with keyrings.google-artifactregistry-auth
+
+      - name: Publish package distributions to skyfi-python
+        # Idempotent: uv publish skips files already in the registry with the same bytes.
+        run: uv publish --index skyfi-python artifact/*
+        env:
+          UV_KEYRING_PROVIDER: subprocess
+          UV_INDEX_SKYFI_PYTHON_USERNAME: oauth2accesstoken

@@ -1,0 +1,24 @@
+name: renovate
+
+on:
+  schedule:
+    - cron: "0 19 * * 1"   # Mondays 19:00 UTC: this repo's slot in devops-workflows renovate/README.md
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "none | lookup | full"
+        type: choice
+        options: ["none", "lookup", "full"]
+        default: "none"
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  renovate:
+    uses: optisense/devops-workflows/.github/workflows/REUSABLE_renovate.yaml@main
+    with:
+      dry_run: ${{ inputs.dry_run != 'none' && inputs.dry_run || '' }}
+    secrets: inherit
